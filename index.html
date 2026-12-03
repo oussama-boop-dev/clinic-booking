@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حجز موعد - العيادة</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#eef3f8;margin:0;padding:0 0 24px;color:#1b2733}
+header{background:linear-gradient(135deg,#0a7cff,#00b4a6);color:#fff;padding:28px 16px 40px;text-align:center}
+header h1{margin:0;font-size:22px}
+header p{margin:6px 0 0;font-size:13px;opacity:.9}
+.box{max-width:480px;margin:-24px auto 0;background:#fff;padding:20px;border-radius:16px;box-shadow:0 4px 16px #0002}
+label{display:block;margin:14px 0 6px;font-size:14px;font-weight:600}
+input,select{display:block;width:100%;min-width:0;height:48px;padding:0 12px;font-size:16px;border:1.5px solid #d5dde5;border-radius:10px;background:#fff;color:#1b2733;-webkit-appearance:none;appearance:none}
+input[type=date]{text-align:right}
+select{background-image:linear-gradient(45deg,transparent 50%,#667 50%),linear-gradient(135deg,#667 50%,transparent 50%);background-position:18px 21px,24px 21px;background-size:6px 6px;background-repeat:no-repeat}
+input:focus,select:focus{outline:none;border-color:#0a7cff}
+.hint{font-size:12px;color:#667;margin-top:6px}
+button.main{display:block;width:100%;height:50px;margin-top:18px;background:#0a7cff;color:#fff;border:0;border-radius:10px;font-size:17px;font-weight:700}
+button.main:disabled{background:#b8c4d0}
+#msg{margin-top:12px;font-weight:700;font-size:15px;min-height:20px}
+.ok{color:#0a8a3a}.err{color:#d12}.info{color:#0a7cff}
+a.lnk{display:block;text-align:center;margin-top:16px;color:#0a7cff;font-size:15px}
+.row{border-bottom:1px solid #eee;padding:10px 0;font-size:14px;line-height:1.7}
+.row b{display:block}
+.row button{padding:4px 12px;background:#d12;color:#fff;border:0;border-radius:6px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🩺 عيادة الدكتور</h1>
+  <p>احجز موعدك بسهولة بلا انتظار</p>
+</header>
+
+<div class="box" id="booking">
+  <label>الاسم الكامل</label><input id="name">
+  <label>رقم الهاتف</label><input id="phone" type="tel" inputmode="tel">
+  <label>نوع الموعد</label>
+  <select id="type">
+    <option value="certificat">شهادة طبية</option>
+    <option value="visite">فحص طبي</option>
+    <option value="consult">استشارة</option>
+  </select>
+  <div class="hint" id="days"></div>
+  <label>التاريخ</label><input id="date" type="date">
+  <div id="msg"></div>
+  <button class="main" id="btn" onclick="book()">احجز</button>
+  <a class="lnk" onclick="show('admin')">دخول الطبيب</a>
+</div>
+
+<div class="box" id="admin" style="display:none">
+  <label>🔒 لوحة الطبيب</label>
+  <input id="pin" type="password" placeholder="الرمز السري" oninput="render()">
+  <div id="list"></div>
+  <a class="lnk" onclick="show('booking')">رجوع</a>
+</div>
+
+<script>
+const DAYS={certificat:[1,3],visite:[2,4],consult:[5]};
+const NAMES={certificat:"شهادة طبية",visite:"فحص طبي",consult:"استشارة"};
+const DAYNAMES=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+const MAX=10, PIN="1234";
+let data=[];
+try{data=JSON.parse(localStorage.getItem("rdv")||"[]")}catch(e){}
+const save=()=>{try{localStorage.setItem("rdv",JSON.stringify(data))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const today=new Date();
+$("date").min=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+
+function show(x){$("booking").style.display=x=="booking"?"block":"none";$("admin").style.display=x=="admin"?"block":"none";render()}
+function msg(t,c){$("msg").textContent=t;$("msg").className=c}
+
+function check(){
+  const t=$("type").value,d=$("date").value;
+  $("days").textContent="الأيام المتوفرة: "+DAYS[t].map(i=>DAYNAMES[i]).join(" و ");
+  $("btn").disabled=false;
+  if(!d){msg("","");return false}
+  const day=new Date(d+"T12:00:00").getDay();
+  if(!DAYS[t].includes(day)){
+    msg("هاد النوع ما متوفرش نهار "+DAYNAMES[day],"err");$("btn").disabled=true;return false}
+  const left=MAX-data.filter(r=>r.date==d&&r.t==t).length;
+  if(left<=0){msg("النهار عامر، اختار نهار آخر","err");$("btn").disabled=true;return false}
+  msg("الأماكن الباقية: "+left,"info");return true;
+}
+$("type").onchange=check;$("date").onchange=check;check();
+
+function book(){
+  const n=$("name").value.trim(),p=$("phone").value.trim(),t=$("type").value,d=$("date").value;
+  if(!n||!p||!d)return msg("عمر جميع الخانات","err");
+  if(!check())return;
+  data.push({id:Date.now(),n,p,t,date:d});save();
+  msg("تم الحجز بنجاح ✅","ok");
+}
+function render(){
+  if($("pin").value!==PIN){$("list").innerHTML="<p class='hint'>دخل الرمز السري</p>";return}
+  $("list").innerHTML=[...data].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>
+    `<div class="row"><b>${esc(r.n)}</b>${esc(r.date)} | ${esc(NAMES[r.t])}<br>📞 ${esc(r.p)} <button onclick="del(${r.id})">إلغاء</button></div>`
+  ).join("")||"<p class='hint'>لا توجد مواعيد</p>";
+}
+function del(id){data=data.filter(r=>r.id!==id);save();render();check()}
+</script>
+</body>
+</html>
